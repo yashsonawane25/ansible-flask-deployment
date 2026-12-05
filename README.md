@@ -1,217 +1,148 @@
-# 🚀 Ansible Flask Web App Deployment on AWS
+# FleetDeploy (`ansible-flask-deployment`) — Planned Role-Based Ansible Deployment of Flask on AWS EC2
 
-### 🔧 Automated Multi-Server Deployment using Ansible Roles & AWS EC2
-
----
-
-## 📖 Project Overview
-
-This project demonstrates **automated deployment** of a **Flask web application** across multiple **AWS EC2 instances** using **Ansible**.
-The setup follows industry best practices with roles, systemd services, and an Nginx reverse proxy.
+> **Status:** `Incomplete Deployment Lab (Design & Skeleton Only)` — The repository currently documents an intended Ansible role architecture for deploying a Flask web app behind Nginx and `systemd` on AWS EC2, **but `inventory`, `playbook.yml`, and `roles/web/tasks/main.yml` are currently empty (0 bytes)** (inspected commit `6078ea7041`, `2025-10-10`).
 
 ---
 
-## 🧱 Architecture
+## Problem Statement
 
-| Component            | Description                                                                 |
-| -------------------- | --------------------------------------------------------------------------- |
-| **Master Node**      | Runs Ansible playbooks and manages worker nodes                             |
-| **Worker Nodes (2)** | Hosts the Flask web app and Nginx reverse proxy                             |
-| **Ansible**          | Used to automate app deployment, dependency installation, and configuration |
-| **AWS EC2**          | Cloud infrastructure for hosting the servers                                |
+Manually installing Python dependencies, configuring Gunicorn/`systemd` services, and wiring Nginx reverse proxies across multiple EC2 instances is error-prone and non-repeatable. FleetDeploy was created as an Ansible configuration-management lab to automate multi-node Flask deployment using a reusable `web` role.
 
 ---
 
-## ☁️ AWS Infrastructure
+## Implemented Features vs. Planned / Unverified
 
-* **1 Master EC2 Instance** (Ubuntu)
-* **2 Worker EC2 Instances** (Ubuntu)
-* All instances connected via **same key pair** for SSH authentication
+| Artifact | Actual State at Commit `6078ea7041` | Notes |
+| :--- | :--- | :--- |
+| `README.md` | **Present** (5,059 bytes) | Documents intended architecture, example YAML, inventory, and commands |
+| `inventory` | **Empty (0 bytes)** | Inventory hosts and SSH key variables are not yet populated |
+| `playbook.yml` | **Empty (0 bytes)** | Intended `site.yml` playbook is not yet written into the file |
+| `roles/web/tasks/main.yml` | **Empty (0 bytes)** | Role tasks, `templates/flaskapp.service.j2`, and `files/nginx.conf` are not yet implemented |
+| `images/*.png` | **Missing** | Screenshot links in the original README do not exist in the repository |
+
+> **Honesty Note:** Because the Ansible inventory, playbook, and role tasks are 0-byte files, this repository does **not** currently provide a runnable multi-server deployment.
 
 ---
 
-## 🧩 Project Structure
+## Architecture (Planned Design)
 
-```
-ansible-flask-deploy/
-├── inventory.ini
-├── site.yml
-├── roles/
-│   └── web/
-│       ├── tasks/
-│       │   └── main.yml
-│       ├── templates/
-│       │   └── flaskapp.service.j2
-│       └── files/
-│           └── nginx.conf
-├── deploy_page.yml
-└── README.md
+The following diagram illustrates the **planned** architecture described in the repository documentation. Dashed lines indicate unimplemented components.
+
+```mermaid
+flowchart LR
+  Master["Ansible Control Node (Planned)"] -.->|"SSH + Roles"| W1["EC2 Worker 1 (Planned)"]
+  Master -.->|"SSH + Roles"| W2["EC2 Worker 2 (Planned)"]
+  W1 -.-> S1["Nginx -> Flask/systemd (Planned)"]
+  W2 -.-> S2["Nginx -> Flask/systemd (Planned)"]
 ```
 
 ---
 
-## 🔧 Playbook: `site.yml`
+## Technology Stack (Planned)
 
-```yaml
-- name: Deploy Flask Web App
-  hosts: servers
-  become: yes
-  roles:
-    - web
+- **Configuration Management:** Ansible (roles, inventory, `systemd` & `apt` modules)
+- **Target Runtime:** Ubuntu on AWS EC2, Python 3, Flask, `systemd`, Nginx reverse proxy
+
+---
+
+## Repository Structure
+
+Actual inspected files in the repository:
+
+```text
+ansible-flask-deployment/
+├── README.md                  # Intended design & setup notes
+├── inventory                  # Empty (0 bytes)
+├── playbook.yml               # Empty (0 bytes)
+└── roles/
+    └── web/
+        └── tasks/
+            └── main.yml       # Empty (0 bytes)
 ```
 
 ---
 
-## 🧹 Role: `roles/web/tasks/main.yml`
+## Installation & Configuration (Draft Runbook After Implementation)
 
-```yaml
-- name: Install dependencies
-  apt:
-    name:
-      - python3
-      - python3-pip
-      - nginx
-    state: present
-    update_cache: yes
+No runnable deployment exists yet. Before testing in a disposable lab:
 
-- name: Copy application files
-  git:
-    repo: "https://github.com/yashsonawane/flask-sample-app.git"
-    dest: /var/www/flaskapp
-    version: main
-
-- name: Install Flask
-  pip:
-    name: flask
-
-- name: Create systemd service
-  copy:
-    dest: /etc/systemd/system/flaskapp.service
-    content: |
-      [Unit]
-      Description=Flask App
-      After=network.target
-
-      [Service]
-      User=ubuntu
-      WorkingDirectory=/var/www/flaskapp
-      ExecStart=/usr/bin/python3 app.py
-      Restart=always
-
-      [Install]
-      WantedBy=multi-user.target
-
-- name: Start Flask service
-  systemd:
-    name: flaskapp
-    state: started
-    enabled: yes
-
-- name: Configure Nginx reverse proxy
-  copy:
-    dest: /etc/nginx/sites-available/flaskapp
-    content: |
-      server {
-        listen 80;
-        server_name _;
-        location / {
-          proxy_pass http://127.0.0.1:5000;
-          proxy_set_header Host $host;
-          proxy_set_header X-Real-IP $remote_addr;
-        }
-      }
-
-- name: Enable Nginx site
-  file:
-    src: /etc/nginx/sites-available/flaskapp
-    dest: /etc/nginx/sites-enabled/flaskapp
-    state: link
-    force: yes
-
-- name: Restart Nginx
-  service:
-    name: nginx
-    state: restarted
-```
-
----
-
-## 🌍 Inventory: `inventory.ini`
-
-```ini
-[servers]
-server1 ansible_host=54.82.25.149
-server2 ansible_host=18.215.175.106
-
-[all:vars]
-ansible_python_interpreter=/usr/bin/python3
-ansible_user=ubuntu
-ansible_ssh_private_key_file=/home/ubuntu/keys/ansible_master-key-demo.pem
-```
-
----
-
-## 🖼️ Screenshots
-
-### ✅ Flask App Running on AWS EC2
-
-![Flask App Running Screenshot](images/flask-app-running.png)
-
-### ⚙️ Ansible Playbook Execution
-
-![Ansible Playbook Screenshot](images/ansible-playbook-output.png)
-
-### 🌐 Nginx Reverse Proxy Setup
-
-![Nginx Proxy Screenshot](images/nginx-setup.png)
-
----
-
-## 🚀 How to Run
-
-1. **Clone the repository**
-
+1. **Clone the repository:**
    ```bash
-   git clone https://github.com/yourusername/ansible-flask-deploy.git
-   cd ansible-flask-deploy
+   git clone https://github.com/yashsonawane25/ansible-flask-deployment.git
+   cd ansible-flask-deployment
    ```
+2. **Implement `inventory`, `playbook.yml`, and `roles/web/`** using a placeholder/local inventory (such as Docker containers, Multipass, or disposable sandbox EC2 instances) and a valid Flask repository URL—**never** commit real public IP addresses or `.pem` private keys.
+   ```ini
+   # Example inventory (keep private IPs/keys outside Git)
+   [servers]
+   worker1 ansible_host=<WORKER_1_PRIVATE_OR_LAB_IP>
+   worker2 ansible_host=<WORKER_2_PRIVATE_OR_LAB_IP>
 
-2. **Update inventory file**
-   Replace the IPs and key path in `inventory.ini`.
-
-3. **Run the playbook**
-
+   [all:vars]
+   ansible_python_interpreter=/usr/bin/python3
+   ansible_user=ubuntu
+   ansible_ssh_private_key_file=~/.ssh/<YOUR_LAB_KEY>.pem
+   ```
+3. **Run the playbook once tasks are implemented:**
    ```bash
-   ansible-playbook -i inventory.ini site.yml
-   ```
-
-4. **Access the web app**
-
-   ```
-   http://<worker-node-public-ip>
+   ansible-playbook -i inventory playbook.yml
    ```
 
 ---
 
-## 🧠 Key Learning
+## Testing & Validation
 
-* Using **Ansible roles** for modular automation
-* Automating **multi-server app deployment**
-* Setting up **systemd services** for Flask apps
-* Configuring **Nginx reverse proxy**
-* Managing **AWS EC2 instances** via Ansible inventory
+Do **not** run the existing empty `playbook.yml` and report success. Once role tasks are implemented, validate with:
 
----
+```bash
+ansible-playbook --syntax-check -i inventory playbook.yml
+ansible-lint playbook.yml roles/
+ansible-playbook -i inventory playbook.yml --check
+```
 
-## 🧺 Resume Line Example
-
-> Automated multi-server web application deployment on AWS using Ansible roles, systemd, and Nginx reverse proxy with dynamic inventory management.
+Then verify HTTP health on the target test host (`curl -fsS http://<TEST_HOST_IP>/`) and confirm idempotency (`changed=0` on a second run).
 
 ---
 
-## 🧑‍💻 Author
+## Screenshots & Demos
 
-**Yash Sonawane**
-🚀 DevOps Engineer in Progress | Cloud & Automation Enthusiast
-📧 [Dev Community](https://dev.to/yash_sonawane25)
-🌐 [GitHub Profile](https://github.com/yashsonawane25)
+No screenshot assets exist in the repository (`images/flask-app-running.png`, `images/ansible-playbook-output.png`, and `images/nginx-setup.png` referenced in the previous README are not present). Capture genuine redacted terminal and browser outputs after implementing and testing the role.
+
+---
+
+## Security Considerations
+
+- **Inventory & Secret Hygiene:** Use placeholder hostnames/RFC 5737 documentation IPs in examples and keep real inventories, SSH key paths, and `.pem` files in `.gitignore` or encrypted with Ansible Vault.
+- **Production WSGI & TLS:** Running Flask with `python3 app.py` (development server) over plain HTTP port `80` is suitable only for an isolated lab; use Gunicorn + HTTPS/TLS for any shared environment.
+- **Verified Repository References:** Ensure any `git` clone task in future role implementations points to a verified, owned Flask application repository.
+
+---
+
+## Troubleshooting
+
+- **`playbook.yml` Executes Nothing / Fails:** `playbook.yml`, `inventory`, and `roles/web/tasks/main.yml` are currently 0-byte files and must be authored before `ansible-playbook` can run.
+- **Broken Screenshot Icons:** Image files in `images/` were never committed; capture and add real screenshots once the playbook runs.
+
+---
+
+## Known Limitations
+
+- Core automation files (`inventory`, `playbook.yml`, `roles/web/tasks/main.yml`) are empty.
+- No `templates/`, `files/`, `handlers/`, or Molecule tests are implemented.
+- Multi-server deployment, dynamic inventory, and Nginx/systemd provisioning are **not** yet implemented or verified.
+
+---
+
+## Future Improvements
+
+1. Implement `playbook.yml`, `roles/web/tasks/main.yml`, `roles/web/handlers/main.yml`, and Jinja2 templates (`flaskapp.service.j2`, `nginx.conf.j2`) using Gunicorn instead of the Flask dev server.
+2. Add a `.gitignore` covering `*.pem`, `*.retry`, and private inventory files, plus an `inventory.example`.
+3. Add Molecule (Docker driver) or GitHub Actions CI running `ansible-lint` and `--syntax-check`.
+4. Add genuine redacted execution screenshots once verified.
+
+---
+
+## Original Contributions & Upstream Attribution / License
+
+- **Author:** Yash Sonawane ([yashsonawane25](https://github.com/yashsonawane25))
+- **License:** No `LICENSE` file is currently committed in the repository. Add an explicit license before redistribution.
